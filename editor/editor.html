@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Direct PDF Editor - 無料・ローカル完結型PDF直接編集</title>
+  <link rel="stylesheet" href="editor.css" />
+</head>
+<body>
+  <!-- Single Unified Top Toolbar (No mode tabs!) -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">PDF</div>
+      <span class="brand-title">Direct PDF Editor</span>
+      <span class="privacy-badge" title="ファイルは外部サーバーに一切送信されず、お使いのChrome内だけで直接処理されます">🔒 完全ローカル</span>
+    </div>
+
+    <!-- Unified Formatting & Insert Controls -->
+    <div class="prop-group">
+      <label class="prop-label" title="文字サイズ">
+        サイズ
+        <input type="number" id="fontSizeInput" class="prop-input" value="14" min="6" max="96" step="1" />
+      </label>
+
+      <label class="prop-label" title="文字色">
+        色
+        <input type="color" id="fontColorInput" class="prop-color" value="#000000" />
+      </label>
+
+      <button id="undoBtn" class="btn-secondary" disabled title="直前の操作を元に戻します (Ctrl + Z)">
+        ↩️ 元に戻す
+      </button>
+
+      <button id="openStampModalBtn" class="btn-secondary" disabled title="電子印鑑（ハンコ）や署名・画像を追加します">
+        💮 ハンコ・画像挿入
+      </button>
+    </div>
+
+    <!-- File & Export Actions -->
+    <div class="prop-group">
+      <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" hidden />
+      <input type="file" id="mergePdfInput" accept="application/pdf,.pdf" hidden />
+      <input type="file" id="imageFileInput" accept="image/png,image/jpeg,image/webp" hidden />
+
+      <button id="openPdfBtn" class="btn-secondary" title="パソコン内のPDFファイルを開く">
+        📂 PDFを開く
+      </button>
+      <button id="inspectTextBtn" class="btn-secondary" disabled title="保存後のPDFからコピペ・検索できる内部テキストデータを確認します">
+        🔍 コピペ確認
+      </button>
+      <button id="savePdfBtn" class="btn-primary" disabled title="編集したPDFをパソコンに保存します (Ctrl + S)">
+        💾 PDFを保存
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <!-- Left Page Organizer Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span>ページ一覧・整理</span>
+        <span id="pageCountBadge">0 ページ</span>
+      </div>
+      <div id="pageList" class="page-list"></div>
+      <div class="sidebar-footer">
+        <button id="mergePdfBtn" class="btn-secondary" style="width: 100%; justify-content: center;" disabled>
+          ➕ 別のPDFを結合
+        </button>
+      </div>
+    </aside>
+
+    <!-- Center Viewport -->
+    <main id="viewport" class="viewport">
+      <!-- Empty Dropzone State -->
+      <div id="emptyState" class="empty-state">
+        <div class="empty-icon">📄</div>
+        <div class="empty-title">PDFをここにドロップして直接編集</div>
+        <p class="empty-desc">
+          文字の上をクリックすればそのまま消去・書き換え、空欄をクリックすればそのまま文字入力できます。<br />
+          外部サーバーへのアップロードは一切行われません。
+        </p>
+        <div style="display: flex; gap: 12px; margin-top: 6px;">
+          <button id="emptyOpenPdfBtn" class="btn-primary" style="padding: 10px 22px; font-size: 14px;">
+            📂 パソコンからPDFを選択
+          </button>
+          <button id="loadSamplePdfBtn" class="btn-secondary" style="padding: 10px 18px; font-size: 13.5px;">
+            🧪 サンプルPDF（請求書）で試す
+          </button>
+        </div>
+      </div>
+
+      <!-- Active PDF Page Stage -->
+      <div id="pageStageWrapper" class="page-stage-wrapper">
+        <div id="pageStage" class="page-stage">
+          <canvas id="pdfCanvas" class="pdf-canvas"></canvas>
+          <div id="pdfOverlay" class="pdf-overlay"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Zoom Bar -->
+  <div class="zoom-bar">
+    <button id="zoomOutBtn" class="icon-btn-sm" title="縮小">－</button>
+    <span id="zoomLabel" style="font-size: 12px; font-weight: 700; min-width: 48px; text-align: center;">125%</span>
+    <button id="zoomInBtn" class="icon-btn-sm" title="拡大">＋</button>
+  </div>
+
+  <!-- Copy-Paste / Internal Text Inspector Modal -->
+  <div id="inspectorModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">🔍 保存後のPDF内部テキスト（コピペ・検索テスト）</span>
+        <button id="closeInspectorModalBtn" class="icon-btn-sm">✕</button>
+      </div>
+      <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.5;">
+        現在の編集内容を反映した実際のPDFバイナリから抽出したテキスト一覧です。<br />
+        <strong>消去した古い文字が裏に一切残っておらず、新しく打ち直した文字が正確にコピペできること</strong>を確認できます。
+      </p>
+      <textarea id="inspectorTextarea" class="inspector-textarea" readonly></textarea>
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button id="copyInspectorTextBtn" class="btn-secondary">📋 全文をコピーして試す</button>
+        <button id="closeInspectorBtn2" class="btn-primary">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Electronic Stamp (Hanko) / Image Modal -->
+  <div id="stampModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">💮 電子印鑑（ハンコ）作成・画像追加</span>
+        <button id="closeStampModalBtn" class="icon-btn-sm">✕</button>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+        <label class="prop-label">
+          印影テキスト（苗字・承認など）
+          <input type="text" id="stampTextInput" class="prop-input" style="width: 130px;" value="佐藤" />
+        </label>
+        <label class="prop-label">
+          形状
+          <select id="stampShapeSelect" class="prop-input" style="width: 110px;">
+            <option value="circle">丸印（認印）</option>
+            <option value="date">日付入りデータ印</option>
+            <option value="square">角印（社判風）</option>
+          </select>
+        </label>
+        <label class="prop-label">
+          色
+          <input type="color" id="stampColorInput" class="prop-color" value="#dc2626" />
+        </label>
+      </div>
+      <div class="stamp-preview-box">
+        <canvas id="stampPreviewCanvas" width="120" height="120"></canvas>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <button id="uploadCustomImageBtn" class="btn-secondary">🖼️ 手持ちの画像（サイン・印影PNG）を読み込む</button>
+        <div style="display: flex; gap: 8px;">
+          <button id="cancelStampBtn" class="btn-secondary">キャンセル</button>
+          <button id="insertStampBtn" class="btn-primary">このハンコをページに配置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <!-- Libraries -->
+  <script src="lib/pdf-lib.min.js"></script>
+  <script src="lib/fontkit.umd.min.js"></script>
+  <script src="pdf-engine.js"></script>
+  <script type="module" src="editor.js"></script>
+</body>
+</html>

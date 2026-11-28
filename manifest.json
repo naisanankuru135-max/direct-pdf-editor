@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Direct PDF Editor - 無料でPDF直接編集・文字消去",
+  "version": "1.0.0",
+  "description": "アップロード不要・完全無料でPDFの既存文字を直接削除・書き換え・追記・電子印鑑押印・ページ整理ができるローカル完結型PDFエディタ。",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Direct PDF Editorを開く",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "tabs",
+    "contextMenus"
+  ]
+}

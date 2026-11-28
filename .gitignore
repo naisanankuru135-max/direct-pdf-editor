@@ -1,0 +1,20 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# Secrets / Environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keystore
+*.jks
+
+# Dependencies / Build / Extension packages
+node_modules/
+dist/
+*.zip
+*.crx
